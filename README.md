@@ -269,13 +269,13 @@ Additional rigor includes:
 
 The notebook reports the final test-set comparison of the base learners and the ensemble. Exact values should be extracted from notebook outputs after execution.
 
-| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | MCC |
-|---|---|---|---|---|---|---|---|
-| LSTM | — | — | — | — | — | — | — |
-| TCN | — | — | — | — | — | — | — |
-| Random Forest | — | — | — | — | — | — | — |
-| Ensemble | — | — | — | — | — | — | — |
-| Ensemble (opt-thr) | — | — | — | — | — | — | — |
+| Model              | Accuracy | Precision | Recall | F1     | ROC-AUC | PR-AUC | MCC    |
+| ------------------ | -------- | --------- | ------ | ------ | ------- | ------ | ------ |
+| LSTM               | 0.9744   | 0.7347    | 0.7119 | 0.7231 | 0.9604  | 0.7600 | 0.7098 |
+| TCN                | 0.9718   | 0.6721    | 0.7818 | 0.7228 | 0.9684  | 0.7852 | 0.7103 |
+| Random Forest      | 0.9247   | 0.0839    | 0.0607 | 0.0705 | 0.6693  | 0.0781 | 0.0327 |
+| Ensemble           | 0.9742   | 0.7141    | 0.7514 | 0.7323 | 0.9678  | 0.7888 | 0.7190 |
+
 
 ### Key Findings
 
