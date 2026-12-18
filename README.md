@@ -1,5 +1,9 @@
 # 5G Campus Network — Latency Violation Prediction
 
+[![Live demo](https://img.shields.io/badge/Live%20demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://5g-latency-violation-prediction.streamlit.app/)
+
+**Try it:** <https://5g-latency-violation-prediction.streamlit.app/> — replay real moments or build your own what-if scenario and get an instant latency-violation prediction. See [Interactive Dashboard](#interactive-dashboard).
+
 ## Abstract
 
 This project implements and compares two approaches to proactive 5G latency violation prediction on a synthetic campus testbed:
@@ -30,7 +34,7 @@ Synthetic generation — the srsRAN testbed was configured for real data collect
 
 - **Rows:** 201,600
 - **Sampling interval:** 30 seconds
-- **Duration:** 14 days (2024-01-08 to 2024-01-21)
+- **Duration:** 14 days (2026-03-14 to 2026-03-27)
 - **Nodes:** 5 heterogeneous campus devices
 
 ### Nodes and Characteristics
@@ -260,14 +264,14 @@ Additional rigor includes:
 
 - Default threshold (`0.50`) assumes equal costs.
 - Optimal threshold is selected from validation PR curve.
-- The notebook indicates the optimal threshold is approximately `0.582`.
+- The notebook's final run selects an ensemble threshold of `0.819`; the dashboard's own quick-trained ensemble selects `0.572` (threshold is re-derived on validation data for every training run).
 - A small F1 improvement over 0.50 implies the models produce confident, bimodal probability distributions.
 
 ---
 
 ## Results Summary
 
-The notebook reports the final test-set comparison of the base learners and the ensemble. Exact values should be extracted from notebook outputs after execution.
+Test-set results (threshold 0.50) from the notebook run (`5g-prediction-IEEE.ipynb`):
 
 | Model              | Accuracy | Precision | Recall | F1     | ROC-AUC | PR-AUC | MCC    |
 | ------------------ | -------- | --------- | ------ | ------ | ------- | ------ | ------ |
@@ -276,6 +280,17 @@ The notebook reports the final test-set comparison of the base learners and the 
 | Random Forest      | 0.9247   | 0.0839    | 0.0607 | 0.0705 | 0.6693  | 0.0781 | 0.0327 |
 | Ensemble           | 0.9742   | 0.7141    | 0.7514 | 0.7323 | 0.9678  | 0.7888 | 0.7190 |
 
+Results of the models bundled with the dashboard (`artifacts/`, trained by `python core.py`, same chronological 15 % test split, 30,145 windows):
+
+| Model                | Accuracy | Precision | Recall | F1     | ROC-AUC | PR-AUC | MCC    |
+| -------------------- | -------- | --------- | ------ | ------ | ------- | ------ | ------ |
+| LSTM                 | 0.9790   | 0.7622    | 0.8037 | 0.7824 | 0.9837  | 0.8372 | 0.7717 |
+| TCN                  | 0.9781   | 0.7225    | 0.8658 | 0.7877 | 0.9865  | 0.8648 | 0.7797 |
+| Random Forest        | 0.9749   | 0.7150    | 0.7726 | 0.7427 | 0.9796  | 0.8035 | 0.7301 |
+| Ensemble             | 0.9804   | 0.8166    | 0.7514 | 0.7826 | 0.9856  | 0.8599 | 0.7731 |
+| Ensemble (tuned thr) | 0.9804   | 0.8304    | 0.7331 | 0.7787 | 0.9856  | 0.8599 | 0.7701 |
+
+> The two tables come from different training runs and are not directly comparable. Notably, the dashboard's Random Forest (300 trees, depth 14, no Optuna) scores far higher than the notebook's tuned one, so the sequence models' advantage over the Random Forest is much smaller in the dashboard run. The qualitative finding below should therefore be read against the notebook's setup.
 
 ### Key Findings
 
@@ -283,6 +298,45 @@ The notebook reports the final test-set comparison of the base learners and the 
 - LSTM and TCN are comparable; both benefit from the per-node sequence representation.
 - Random Forest remains a useful calibrated baseline with strong precision and interpretability.
 - The stacking meta-model leverages complementary strengths from sequential and tree-based learners.
+
+---
+
+## Interactive Dashboard
+
+**Live:** <https://5g-latency-violation-prediction.streamlit.app/>
+
+A Streamlit app that answers one question: *will this device breach 50 ms latency in the next 5 minutes?*
+
+| Tab | What you can do |
+|---|---|
+| **Predict → Replay a real moment** | Pick a device and a moment from the unseen test period (or jump to a random normal / violation moment). The models see only the previous 10 minutes; the app then reveals what actually happened. |
+| **Predict → What-if simulator** | Set latency, device and router congestion, throughput, bandwidth and hour of day, and choose how the last 10 minutes evolved (steady, building up, sudden spike, recovering). The app synthesises the history and predicts. |
+| **Explore data** | Violation rate by hour and by device, plus latency over any day with violations highlighted. |
+| **Models & method** | Test-set metrics, ROC curves, Random Forest feature importance, stacker weights, and the notebook's reported results. |
+
+Each prediction shows the ensemble risk gauge, a plain-language verdict, and the individual LSTM / TCN / Random Forest probabilities.
+
+### Run locally
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+The trained models are included in `artifacts/`. If they are missing, the app trains them on first launch (a few minutes); you can also run `python core.py` to retrain.
+
+### Dashboard files
+
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit UI |
+| `core.py` | Feature engineering, LSTM / TCN / Random Forest / stacker, training (`python core.py`) and inference |
+| `artifacts/` | Trained dashboard models (`lstm.pt`, `tcn.pt`, `sk.joblib`) and `info.json` (metrics, threshold) |
+| `requirements.txt` | Dependencies (CPU-only PyTorch) |
+
+### Differences from the notebook
+
+The dashboard reproduces the same 18 consensus features, 20-step (10-minute) per-node sequences, chronological 70 / 15 / 15 split, and LSTM + TCN + Random Forest → logistic-regression stack. To keep first-run training fast it uses a lighter schedule: Adam `lr=2e-3`, batch 512, up to 12 epochs with early stopping (patience 3), a fixed Random Forest (no Optuna), and no training-time noise injection. The notebook remains the reference for the full study.
 
 ---
 
@@ -311,13 +365,15 @@ The notebook reports the final test-set comparison of the base learners and the 
 | Artifact | Description |
 |---|---|
 | `5g_campus_dataset.csv` | Synthetic dataset used for training and evaluation |
-| `lstm_model.pt` | Trained LSTM weights |
-| `tcn_model.pt` | Trained TCN weights |
-| `rf_model.pkl` | Trained Random Forest model |
-| `meta_model.pkl` | Trained stacking meta-model |
-| `scaler.pkl` | Fitted feature scaler |
-| `selector.pkl` | Fitted feature selector |
-| `optuna_rf_trials.csv` | RF Optuna trial history |
+| `5g-prediction-IEEE.ipynb` | Full study: EDA, feature selection, training, evaluation |
+| `models/lstm_model.pt` | Notebook-trained LSTM weights |
+| `models/tcn_model.pt` | Notebook-trained TCN weights |
+| `models/rf_model.pkl` | Notebook-trained Random Forest model |
+| `models/meta_model.pkl` | Notebook-trained stacking meta-model |
+| `models/scaler.pkl` | Fitted feature scaler |
+| `models/selector.pkl` | Fitted feature selector |
+| `models/realtime_predict.py` | Real-time prediction script for the notebook models |
+| `app.py`, `core.py`, `artifacts/` | Streamlit dashboard and its quick-trained models (see [Interactive Dashboard](#interactive-dashboard)) |
 
 ### Seeds
 
